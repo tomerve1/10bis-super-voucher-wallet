@@ -41,8 +41,8 @@ You need a Windows PC, a 10bis account and Python 3.10 or newer.
 ### Install (once)
 
 1. Install [Python](https://www.python.org/downloads/). On the first screen, tick **Add python.exe to PATH**.
-2. Get the project: unzip the ZIP file you received, or download the ZIP from the project page (the **Code**
-   button) and unzip it (right-click the file → **Extract All**).
+2. Get the project: download the ZIP from the project page (the green **Code** button → **Download ZIP**) and unzip
+   it (right-click the file → **Extract All**).
 3. Open the project folder (the one that contains `main.py`). Click the address bar at the top of the window,
    type `powershell` and press Enter.
 4. Run these two commands, one at a time. The second downloads a browser and can take a few minutes.
@@ -113,12 +113,14 @@ The barcode is made by this app from the card number. If the register cannot sca
 On the **Barcodes** tab, tick **Select** on the vouchers you want (or press **Select all shown**). Each one becomes
 a picture with the store, the money left, the card number and the barcode, so it works without internet.
 
-- **Send to WhatsApp:** the pictures are sent to your own chat through WhatsApp Web. The first time, a QR code
+- **Send to WhatsApp (experimental, delivery is not confirmed):** the pictures are sent to your own chat through
+  WhatsApp Web. The first time, a QR code
   appears in Voucher Wallet: scan it from your phone with **WhatsApp → Linked devices → Link a device** (not with
   the camera). Later it sends without scanning. A WhatsApp window opens while sending, and closes by itself once the
   pictures have left. If they do not leave, the window stays open without an error message: check it, and close it
   when you are done. Up to 30 vouchers at a time.
-- **Save pictures:** saves them to your Downloads folder, to move by cable, e-mail or cloud.
+- **Save pictures:** saves them to your Downloads folder, to move by cable, e-mail or cloud. Some browsers save
+  only 10 at a time, so select 10 or fewer and check the folder.
 - **Share…:** opens the Windows share window (shown only if your browser supports it).
 
 Linking gives this app the same access to your WhatsApp as any linked device. It only opens your own chat, but
@@ -162,7 +164,7 @@ Anyone who has a picture can spend the voucher.
 | No vouchers shown | Choose a longer period, and set the filters back to **All**. |
 | "Your balance is below the smallest voucher" | Buying becomes possible when your balance renews. |
 | Buying stops | Finish by hand in the 10bis window. If your cart has other items, remove them first. |
-| Errors that started suddenly | 10bis may have changed their website. Ask the person who shared the project. |
+| Errors that started suddenly | 10bis may have changed their website. Open an issue on the project page, without card numbers or screenshots that show them. |
 | "Send to WhatsApp" does not deliver | Check your own WhatsApp chat before trying again. A company network may block sending files through WhatsApp, and WhatsApp can change their website: use **Save pictures**. |
 
 ## Updating
