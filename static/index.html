@@ -1,0 +1,754 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voucher Wallet</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<style>
+  :root { --indigo: #2e2a72; --coral: #ff7f66; --bg: #f5f4fb; --ink: #1d1b38; --muted: #6b688a; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { font-family: "Segoe UI", system-ui, Arial, sans-serif; margin: 0; background: var(--bg); color: var(--ink); }
+  .layout { display: flex; min-height: 100vh; }
+  nav { width: 220px; flex-shrink: 0; background: var(--indigo); color: #fff; padding: 20px 12px;
+        display: flex; flex-direction: column; gap: 8px; position: sticky; top: 0; height: 100vh; }
+  .brand { display: flex; align-items: center; gap: 10px; margin: 0 4px 18px; }
+  .brand img { width: 42px; height: 42px; }
+  .brand h1 { font-size: 17px; margin: 0; line-height: 1.2; }
+  .brand small { display: block; font-size: 11px; opacity: .65; }
+  nav .tabBtn { background: transparent; color: #fff; text-align: left; display: flex; align-items: center; gap: 10px; }
+  nav .tabBtn svg { width: 18px; height: 18px; fill: currentColor; }
+  nav .tabBtn[aria-selected="true"] { background: var(--coral); color: var(--indigo); }
+  nav .bottom { margin-top: auto; display: grid; gap: 8px; text-align: center; }
+  .pill::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: #aaa7c9; }
+  .pill[data-on="true"]::before { background: #4ade80; }
+  .pill[data-on="false"]::before { background: var(--coral); }
+  main { flex: 1; min-width: 0; padding: 16px; }
+  .inner, .tab { display: grid; gap: 16px; align-content: start; }
+  .inner { max-width: 1000px; margin: 0 auto; }
+  .toolbar, .chips, .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .card .controls { margin-bottom: 12px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .card { background: #fff; border-radius: 18px; padding: 16px 20px; box-shadow: 0 6px 20px #2e2a721c; overflow-x: auto; }
+  .card h2 { font-size: 16px; margin: 0 0 10px; color: var(--indigo); }
+  .big { font-size: 36px; font-weight: 800; color: var(--indigo); }
+  .stats .card:first-child { border-top: 6px solid var(--coral); }
+  table { width: 100%; border-collapse: collapse; }
+  th { color: var(--muted); font-size: 13px; font-weight: 600; }
+  th, td { padding: 9px 8px; border-bottom: 1px solid #eceaf6; text-align: left; }
+  tbody tr:hover { background: #f8f7fd; }
+  input, select { border: 1px solid #cfccE4; border-radius: 8px; padding: 6px 8px; font: inherit; }
+  input[type=number] { width: 90px; }
+  input[type=checkbox] { accent-color: var(--indigo); }
+  button { background: var(--coral); color: var(--indigo); border: 0; border-radius: 10px; padding: 9px 16px; font: 700 14px inherit; cursor: pointer; }
+  button:hover { filter: brightness(1.07); }
+  button.secondary { background: #e6e4f1; }
+  button:disabled { opacity: .45; cursor: default; }
+  .pill { padding: 5px 12px; border-radius: 999px; background: #ffffff24; }
+  #msg { padding: 10px 14px; border-radius: 12px; background: #fff; box-shadow: 0 6px 20px #2e2a721c; }
+  #msg:empty { display: none; }
+  .err { color: #b3261e; } .ok { color: var(--indigo); font-weight: 700; }
+  .muted { color: var(--muted); font-size: 13px; }
+  code, .num { direction: ltr; unicode-bidi: embed; font-family: Consolas, monospace; }
+
+  .chip { background: transparent; border: 2px solid var(--indigo); border-radius: 999px; }
+  .chip[aria-pressed="true"] { background: var(--indigo); color: #fff; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+  .voucher { background: #fff; border-radius: 18px; padding: 16px; border-top: 7px solid var(--indigo);
+             box-shadow: 0 3px 12px #2e2a7214; display: grid; gap: 6px; align-content: start; }
+  .voucher.used { border-top-color: #c9c6dd; }
+  .voucher.used .amount { color: var(--muted); text-decoration: line-through; }
+  .voucher.unknown, .voucher.pending { border-top-style: dashed; }
+  .amount { font-size: 30px; font-weight: 800; color: var(--indigo); }
+  .badge { border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; background: #e6e4f1; }
+  .badge.unused { background: var(--indigo); color: #fff; }
+  .badge.fresh { background: var(--coral); }
+  .voucher.open { grid-column: 1 / -1; }
+  #suggestion:not(:empty) { margin-bottom: 14px; }
+  .code { background: #fff; text-align: center; margin: 4px auto 0; width: 100%; max-width: 420px; }
+  .code svg, .code img { display: block; width: 100%; height: 100px; object-fit: contain; }
+  .voucher .num { font-size: 16px; text-align: center; }
+  .voucher.open .num { font-size: 20px; }
+  .pick { display: flex; align-items: center; gap: 6px; font-weight: 600; cursor: pointer; }
+  .pick input { width: 18px; height: 18px; }
+  #exportMsg:empty { display: none; }
+  dialog { border: 0; border-radius: 18px; padding: 20px 24px; max-width: 420px; text-align: center; color: var(--ink);
+           box-shadow: 0 10px 40px #2e2a7255; }
+  dialog::backdrop { background: #1d1b3899; }
+  dialog h2 { font-size: 18px; margin: 0 0 16px; color: var(--indigo); }
+  dialog img { width: 260px; max-width: 100%; }
+
+  @media (max-width: 700px) {
+    .layout { flex-direction: column; }
+    nav { width: auto; height: auto; position: static; flex-direction: row; flex-wrap: wrap; }
+    .brand { width: 100%; margin-bottom: 4px; }
+    nav .bottom { margin: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+<nav>
+  <div class="brand">
+    <img src="/icon.svg" alt="">
+    <h1>Voucher Wallet<small>Supermarket vouchers</small></h1>
+  </div>
+  <button class="tabBtn" data-tab="dashboard">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z"/></svg>Dashboard</button>
+  <button class="tabBtn" data-tab="barcodes">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h3v14H3zM8 5h1v14H8zM11 5h3v14h-3zM16 5h1v14h-1zM19 5h2v14h-2z"/></svg>Barcodes</button>
+  <div class="bottom">
+    <span class="pill" id="loginState">Checking…</span>
+    <button class="secondary" onclick="focusLogin()">Log in</button>
+  </div>
+</nav>
+<main>
+<div class="inner">
+  <div class="toolbar">
+    <button id="refreshBtn" onclick="refreshAll()">Refresh</button>
+    <select id="months" onchange="refreshAll()" aria-label="Period">
+      <option value="1">Current month</option><option value="3" selected>Last 3 months</option>
+      <option value="6">Last 6 months</option><option value="12">Last 12 months</option><option value="24">Last 24 months</option>
+    </select>
+    <span class="muted" id="loading" hidden>Loading vouchers…</span>
+  </div>
+  <div id="msg"></div>
+
+ <div class="tab" id="tab-dashboard">
+  <section class="stats">
+    <div class="card">
+      <h2>10bis monthly balance</h2>
+      <div class="big" id="balance">—</div>
+      <div class="muted" id="balanceMeta"></div>
+    </div>
+    <div class="card">
+      <h2>Left in vouchers</h2>
+      <div class="big" id="voucherRemaining">—</div>
+      <div class="muted" id="voucherTotals"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Buy a voucher</h2>
+     <div id="suggestion"></div>
+     <select id="store" aria-label="Store" onchange="buyMessage(''); renderAmounts()"></select>
+     <select id="amount" aria-label="Voucher amount" onchange="markPicked()"></select>
+    <button id="prepareBtn" onclick="buy()" disabled>Prepare order</button>
+    <p id="buyMsg"></p>
+    <p class="muted">"Prepare order" puts the voucher in your cart and opens checkout in the 10bis window.
+      Nothing is charged until you press the order button there.</p>
+  </section>
+
+  <section class="card">
+    <h2>Purchased vouchers</h2>
+    <div class="controls">
+      <select id="tStore" aria-label="Store"></select>
+      <select id="tStatus" aria-label="Status">
+        <option value="all">All statuses</option><option value="unused">With money left</option><option value="used">Used up</option>
+      </select>
+      <input id="tSearch" type="search" placeholder="Search card number" aria-label="Search">
+      <select id="tSort" aria-label="Sort by"></select>
+      <span class="muted" id="tCount"></span>
+    </div>
+    <table>
+      <thead><tr><th>Date</th><th>Store</th><th>Amount</th><th>Used</th><th>Left</th><th>Card number / note</th><th></th></tr></thead>
+      <tbody id="vouchers"></tbody>
+    </table>
+  </section>
+ </div>
+
+ <div class="tab" id="tab-barcodes">
+  <section class="card">
+    <h2>Available in vouchers · <span id="periodLabel">Last 3 months</span></h2>
+    <div class="big" id="availableTotal">—</div>
+    <div class="muted" id="availableMeta"></div>
+  </section>
+  <div class="chips">
+    <button class="chip" data-filter="all" aria-pressed="true">All</button>
+    <button class="chip" data-filter="unused" aria-pressed="false">Available</button>
+    <button class="chip" data-filter="used" aria-pressed="false">Used</button>
+    <button class="chip" data-filter="fresh" aria-pressed="false">Bought in last 14 days</button>
+    <button class="chip" data-filter="unknown" aria-pressed="false">Unknown status</button>
+  </div>
+  <div class="controls">
+    <select id="bStore" aria-label="Store"></select>
+    <input id="bSearch" type="search" placeholder="Search card number" aria-label="Search">
+    <select id="bSort" aria-label="Sort by"></select>
+    <span class="muted" id="bCount"></span>
+  </div>
+  <section class="card">
+    <h2>Save to your phone</h2>
+    <div class="toolbar">
+      <button class="secondary" id="selectAll">Select all shown</button>
+      <button class="secondary" id="clearSelection">Clear</button>
+      <span class="muted" id="selectedCount"></span>
+      <button id="saveBtn" disabled>Save pictures</button>
+      <button id="shareBtn" disabled hidden>Share…</button>
+      <button id="whatsappBtn" disabled>Send to WhatsApp</button>
+    </div>
+    <p id="exportMsg"></p>
+  </section>
+  <section class="grid" id="cards"></section>
+ </div>
+</div>
+</main>
+</div>
+
+<dialog id="waDialog">
+  <h2>Scan with WhatsApp on your phone</h2>
+  <img id="waQr" alt="WhatsApp QR code">
+  <p>Open <b>WhatsApp → Linked devices → Link a device</b> and scan this code.<br>
+    The camera app will not work.</p>
+  <p class="muted">Needed only the first time. The pictures are sent once you are linked.</p>
+  <form method="dialog"><button class="secondary">Close</button></form>
+</dialog>
+
+<script>
+const TOKEN = "__LOCAL_TOKEN__";
+const FRESH_DAYS = 14;
+const STATUS_LABEL = { unused: "Available", used: "Used", unknown: "Unknown status", pending: "Reading balance…" };
+let state = { balance: null, stores: null, vouchers: null, filter: "all", run: 0, open: new Set(),
+              selected: new Set(), live: false, sending: false };  // live: the balances were just read from 10bis
+
+const $ = id => document.getElementById(id);
+const fmt = n => n == null ? "—" : "₪" + Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
+const day = iso => /^\d{4}-\d\d-\d\d$/.test(iso)
+  ? new Date(iso + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : iso;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function show(text, cls = "") { $("msg").className = cls; $("msg").textContent = text; }
+
+function showTab(name) {
+  const tab = name === "barcodes" ? "barcodes" : "dashboard";
+  document.querySelectorAll(".tab").forEach(el => el.hidden = el.id !== "tab-" + tab);
+  document.querySelectorAll(".tabBtn").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
+  history.replaceState(null, "", "#" + tab);
+}
+
+async function api(path, opts = {}) {
+  const init = { ...opts, headers: { "Content-Type": "application/json", "X-Local-Token": TOKEN } };
+  if (opts.body) init.body = JSON.stringify(opts.body);
+  const r = await fetch(path, init);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const error = new Error(data.detail || data.error || ("HTTP " + r.status));
+    error.notLoggedIn = data.error === "not_logged_in";
+    if (error.notLoggedIn) setLogin(false);
+    throw error;
+  }
+  return data;
+}
+
+function setLogin(connected) {
+  $("loginState").textContent = connected ? "Connected" : "Not connected";
+  $("loginState").dataset.on = connected;
+}
+
+function buyMessage(text, cls = "") { $("buyMsg").className = cls; $("buyMsg").textContent = text; }
+
+async function loadStores() {
+  if (!state.stores) {
+    try {
+      state.stores = (await api("/api/stores")).stores;
+    } catch (e) {
+      buyMessage("Could not load the voucher stores: " + e.message, "err");
+      return;
+    }
+    $("store").innerHTML = state.stores.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("");
+    buyMessage("");
+  }
+  renderAmounts();
+}
+
+// Fewest vouchers that use as much of the balance as possible, largest first.
+function suggestVouchers(balance, amounts) {
+  const limit = Math.floor(balance);
+  const best = [[]];
+  for (let sum = 1; sum <= limit; sum++) {
+    for (const amount of amounts) {
+      const rest = best[sum - amount];
+      if (rest && (!best[sum] || rest.length + 1 < best[sum].length)) best[sum] = [...rest, amount];
+    }
+  }
+  for (let sum = limit; sum > 0; sum--) if (best[sum]) return best[sum].sort((a, b) => b - a);
+  return [];
+}
+
+function renderSuggestion(plan) {
+  if (!plan.length) { $("suggestion").innerHTML = ""; return; }
+  const total = plan.reduce((sum, a) => sum + a, 0);
+  const left = Math.round((state.balance - total) * 100) / 100;
+  const repeated = new Set(plan).size < plan.length;
+  $("suggestion").innerHTML = `
+    <p>Suggested for your ${fmt(state.balance)} balance. Buy them one at a time:</p>
+    <div class="chips">${plan.map(a => `<button class="chip" data-amount="${a}" onclick="pickAmount(${a})">${fmt(a)}</button>`).join("")}
+      <b>= ${fmt(total)}</b><span class="muted">${left > 0 ? `${fmt(left)} stays in your balance` : "uses it all"}</span></div>
+    ${repeated ? `<p class="muted">10bis may make you wait a couple of minutes between two identical orders.</p>` : ""}`;
+}
+
+function markPicked() {
+  document.querySelectorAll("#suggestion .chip").forEach(c => c.setAttribute("aria-pressed", c.dataset.amount === $("amount").value));
+}
+
+function pickAmount(amount) { $("amount").value = amount; markPicked(); }
+
+function renderAmounts() {
+  const amounts = state.stores?.find(s => s.id == $("store").value)?.amounts || [];
+  const tooHigh = a => state.balance != null && a > state.balance;
+  $("amount").innerHTML = amounts.map(a => `<option value="${a}" ${tooHigh(a) ? "disabled" : ""}>₪${a}</option>`).join("");
+  const affordable = amounts.filter(a => !tooHigh(a));
+  const plan = state.balance == null ? [] : suggestVouchers(state.balance, affordable);
+  renderSuggestion(plan);
+  if (affordable.length) pickAmount(plan[0] ?? affordable[affordable.length - 1]);
+  $("prepareBtn").disabled = !affordable.length;
+  if (amounts.length && !affordable.length) {
+    buyMessage(`Your balance (${fmt(state.balance)}) is below the smallest voucher (₪${amounts[0]}). Suggestions appear when it renews.`, "err");
+  }
+}
+
+async function loadBalance() {
+  const b = await api("/api/balance");
+  setLogin(true);
+  state.balance = b.balance;
+  $("balance").textContent = fmt(b.balance);
+  $("balanceMeta").textContent = !b.found ? (b.hint || "")
+    : b.budget != null ? `Budget: ${fmt(b.budget)} · Used: ${fmt(b.usage)}` : "";
+}
+
+// saved=true returns the last known balances at once; without it they are read from 10bis.
+async function loadVouchers(run = state.run, saved = false) {
+  const d = await api(`/api/vouchers?months=${$("months").value}&saved=${saved}`);
+  if (run !== state.run) return;  // another period was picked while this one was loading
+  state.vouchers = d.vouchers;
+  if (!saved) state.live = true;
+  if (d.warnings.length) show(d.warnings.join(" · "), "err");
+  $("voucherRemaining").textContent = d.vouchers.some(v => v.source === "pending") ? "…" : fmt(d.total_remaining);
+  $("voucherTotals").textContent = `Total purchased: ${fmt(d.total_purchased)}`
+    + (d.unverified ? ` · ${d.unverified} without a 10bis status (based on what you typed)` : "");
+  fillStores($("tStore"), d.vouchers);
+  fillStores($("bStore"), d.vouchers);
+  renderTable();
+  renderBarcodes();
+}
+
+function tableRow(v) {
+  return v.source !== "manual" ? `
+    <tr>
+      <td>${esc(day(v.date))}</td><td dir="auto">${esc(v.name)}</td><td>${fmt(v.amount)}</td>
+      <td>${v.source === "pending" ? "…" : fmt(v.used)}</td>
+      <td class="${v.remaining > 0 ? "ok" : ""}">${v.source === "pending" ? "…" : fmt(v.remaining)}</td>
+      <td>${(v.vouchers || [v]).filter(x => x.barcode).map(x => `<div><code>${esc(x.barcode)}</code></div>`).join("")}${v.valid_until ? `<div class="muted">Valid until ${esc(v.valid_until)}</div>` : ""}</td>
+      <td></td>
+    </tr>` : `
+    <tr data-id="${esc(v.id)}">
+      <td>${esc(day(v.date))}</td><td dir="auto">${esc(v.name)}</td><td>${fmt(v.amount)}</td>
+      <td><input type="number" min="0" step="0.01" value="${v.used}" class="used"></td>
+      <td class="${v.remaining > 0 ? "ok" : ""}">${fmt(v.remaining)}</td>
+      <td><input class="note" value="${esc(v.note)}" maxlength="200"></td>
+      <td><button class="secondary" onclick="saveUsage(this)">Save</button></td>
+    </tr>`;
+}
+
+const SORTS = {
+  newest: ["Newest first", (a, b) => b.date.localeCompare(a.date)],
+  oldest: ["Oldest first", (a, b) => a.date.localeCompare(b.date)],
+  mostLeft: ["Most money left", (a, b) => (b.remaining || 0) - (a.remaining || 0)],
+  leastLeft: ["Least money left", (a, b) => (a.remaining || 0) - (b.remaining || 0)],
+  largest: ["Largest amount", (a, b) => b.amount - a.amount],
+  smallest: ["Smallest amount", (a, b) => a.amount - b.amount],
+  store: ["Store name", (a, b) => a.name.localeCompare(b.name)],
+};
+
+function fillStores(select, vouchers) {
+  const chosen = select.value;  // kept even if the new period has no voucher from that store
+  const names = [...new Set(vouchers.map(v => v.name).concat(chosen || []))].sort();
+  select.innerHTML = `<option value="">All stores</option>`
+    + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+  select.value = chosen;
+}
+
+// Store filter, search and order of one tab: "t" is the dashboard table, "b" the barcode cards.
+function arrange(items, tab) {
+  const store = $(tab + "Store").value;
+  const query = $(tab + "Search").value.trim().toLowerCase();
+  const digits = query.replace(/\D/g, "");
+  const hasNumber = v => digits && (v.vouchers || [v]).some(x => String(x.barcode || "").replace(/\D/g, "").includes(digits));
+  return items
+    .filter(v => (!store || v.name === store) && (!query || v.name.toLowerCase().includes(query) || hasNumber(v)))
+    .sort(SORTS[$(tab + "Sort").value][1]);
+}
+
+function countText(shown, total) {
+  // Barcode cards of unknown status are left out, as in the total above them.
+  const left = shown.some(v => v.status === "pending" || v.source === "pending")
+    ? "…" : fmt(shown.reduce((sum, v) => sum + (v.status === "unknown" ? 0 : Math.max(v.remaining || 0, 0)), 0));
+  return `${shown.length} of ${total} · ${left} left`;
+}
+
+function renderTable() {
+  if (!state.vouchers) return;
+  const status = $("tStatus").value;
+  const rows = arrange(state.vouchers, "t")
+    .filter(v => status === "all" || (v.source !== "pending" && (status === "unused") === v.remaining > 0));
+  $("tCount").textContent = countText(rows, state.vouchers.length);
+  const empty = state.vouchers.length ? "No vouchers match these filters" : "No vouchers in this period";
+  $("vouchers").innerHTML = rows.map(tableRow).join("") || `<tr><td colspan="7" class="muted">${empty}</td></tr>`;
+}
+
+function ageDays(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return null;
+  const now = new Date();
+  return Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(+m[1], m[2] - 1, +m[3])) / 86400000);
+}
+
+// One card per voucher; an order can hold several.
+function barcodeItems(order) {
+  const age = ageDays(order.date);
+  const base = { name: order.name, date: order.date, age, fresh: age !== null && age < FRESH_DAYS };
+  if (order.source !== "10bis") {
+    const status = order.source === "pending" ? "pending" : "unknown";
+    return [{ ...base, status, amount: order.amount, remaining: order.remaining, barcode: "" }];
+  }
+  // Fully used orders cached by an earlier version have no per-voucher list.
+  return (order.vouchers || [{ ...order, used: order.fully_used }])
+    .map(v => ({ ...base, ...v, status: v.used ? "used" : "unused" }));
+}
+
+// Code 128 of the card number. Bar/space widths of symbols 0-106.
+const CODE128 = ("212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 " +
+  "123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 " +
+  "131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 " +
+  "213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 " +
+  "112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 " +
+  "421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 " +
+  "2331112").split(" ");
+
+// {bars: [[position, width]], width}, both counted in the thinnest bar's width.
+function barcodeBars(number) {
+  const digits = String(number).replace(/\D/g, "");
+  if (digits.length < 2) return null;
+  // Start in set C (two digits per symbol); an odd last digit needs a switch to set B.
+  const values = [105, ...(digits.match(/\d\d/g) || []).map(Number)];
+  if (digits.length % 2) values.push(100, 16 + Number(digits.at(-1)));
+  const check = values.reduce((sum, value, i) => sum + value * (i || 1), 0) % 103;
+  let x = 10;  // 10 modules of blank margin on each side
+  const bars = [];
+  for (const value of [...values, check, 106]) {
+    [...CODE128[value]].forEach((width, i) => {
+      if (i % 2 === 0) bars.push([x, Number(width)]);
+      x += Number(width);
+    });
+  }
+  return { bars, width: x + 10 };
+}
+
+function barcodeSvg(number) {
+  const code = barcodeBars(number);
+  if (!code) return "";
+  const path = code.bars.map(([x, width]) => `M${x} 0h${width}v60h-${width}z`).join("");
+  return `<svg viewBox="0 0 ${code.width} 60" preserveAspectRatio="none" shape-rendering="crispEdges" role="img" aria-label="barcode"><path d="${path}"/></svg>`;
+}
+
+const imageUrl = v => /^https:\/\//.test(v.barcode_img || "") ? v.barcode_img : "";
+const canScan = v => v.status === "unused" && !!(imageUrl(v) || v.barcode);
+
+function voucherCard(v) {
+  const img = imageUrl(v);
+  const open = state.open.has(v.barcode);  // stays open when fresh balances redraw the cards
+  const scan = canScan(v)
+    ? `<div class="code"${open ? "" : " hidden"}>${img ? `<img src="${esc(img)}" alt="barcode" loading="lazy">` : barcodeSvg(v.barcode)}</div>` : "";
+  const number = v.barcode ? `<div class="num">${esc(v.barcode)}</div>` : "";
+  const button = scan
+    ? `<button class="show" data-number="${esc(v.barcode)}" aria-expanded="${open}">${open ? "Hide" : "Show"} barcode</button>` : "";
+  const partly = v.status === "unused" && v.remaining < v.amount;
+  const pick = scan
+    ? `<label class="pick"><input type="checkbox" data-number="${esc(v.barcode)}"${state.selected.has(v.barcode) ? " checked" : ""}> Select</label>` : "";
+  return `<article class="voucher ${v.status}${scan && open ? " open" : ""}">
+    ${pick}<div><span class="badge ${v.status}">${partly ? "Partly used" : STATUS_LABEL[v.status]}</span>
+      ${v.fresh ? `<span class="badge fresh">New · ${v.age === 0 ? "today" : v.age + "d"}</span>` : ""}</div>
+    <div class="amount">${fmt(v.status === "unused" ? v.remaining : v.amount)}</div>
+    ${partly ? `<div class="muted">left of ${fmt(v.amount)}</div>` : ""}
+    <b dir="auto">${esc(v.name)}</b>
+    <div class="muted">${esc(day(v.date))}${v.valid_until ? ` · Valid until ${esc(v.valid_until)}` : ""}</div>
+    ${scan}${number}${button}</article>`;
+}
+
+function renderBarcodes() {
+  if (!state.vouchers) return;
+  const items = state.vouchers.flatMap(barcodeItems);
+  const unused = items.filter(v => v.status === "unused");
+  const sum = list => list.reduce((total, v) => total + v.remaining, 0);
+  $("availableTotal").textContent = items.some(v => v.status === "pending") ? "…" : fmt(sum(unused));
+  $("availableMeta").textContent = `${unused.length} available vouchers · ${fmt(sum(unused.filter(v => v.fresh)))} of it bought in the last ${FRESH_DAYS} days`;
+  const shown = arrange(items, "b")
+    .filter(v => state.filter === "all" || v.status === state.filter || (state.filter === "fresh" && v.fresh));
+  $("bCount").textContent = countText(shown, items.length);
+  const empty = items.length ? "No vouchers match these filters" : "No vouchers in this period";
+  $("cards").innerHTML = shown.map(voucherCard).join("") || `<div class="muted">${empty}</div>`;
+  updateExport();
+}
+
+// Selected vouchers that still have money, including ones the filters hide.
+function pickedVouchers() {
+  return (state.vouchers || []).flatMap(barcodeItems).filter(v => canScan(v) && state.selected.has(v.barcode));
+}
+
+function exportMessage(text, cls = "") { $("exportMsg").className = cls; $("exportMsg").textContent = text; }
+
+function updateExport() {
+  const count = pickedVouchers().length;
+  $("selectedCount").textContent = !count ? "Tick vouchers below"
+    : `${count} selected${state.live ? "" : " · waiting for up-to-date balances"}`;
+  for (const id of ["saveBtn", "shareBtn", "whatsappBtn"]) $(id).disabled = !count || !state.live;
+  if (state.sending) $("whatsappBtn").disabled = true;
+}
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";  // without it the picture could not be saved
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("image"));
+    img.src = src;
+  });
+}
+
+// One PNG per voucher, readable offline at the register.
+async function voucherPicture(v) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1080;
+  canvas.height = 1000;
+  const c = canvas.getContext("2d");
+  c.fillStyle = "#fff";
+  c.fillRect(0, 0, 1080, 1000);
+  c.fillStyle = "#2e2a72";
+  c.fillRect(0, 0, 1080, 24);
+  c.textAlign = "center";
+  const write = (text, y, size, color = "#1d1b38", weight = 400, font = '"Segoe UI", Arial, sans-serif') => {
+    c.font = `${weight} ${size}px ${font}`;
+    c.fillStyle = color;
+    c.fillText(text, 540, y, 1000);
+  };
+  write(v.name, 130, 64, "#1d1b38", 700);
+  write(fmt(v.remaining), 300, 150, "#2e2a72", 800);
+  if (v.remaining < v.amount) write(`left of ${fmt(v.amount)}`, 370, 40, "#6b688a");
+
+  if (imageUrl(v)) {
+    const img = await loadImage(imageUrl(v));
+    const scale = Math.min(1000 / img.width, 320 / img.height);
+    c.drawImage(img, (1080 - img.width * scale) / 2, 420, img.width * scale, img.height * scale);
+  } else {
+    const code = barcodeBars(v.barcode);
+    const unit = Math.floor(1040 / code.width);  // whole pixels keep the bars sharp
+    const start = Math.floor((1080 - code.width * unit) / 2);
+    c.fillStyle = "#000";
+    for (const [x, width] of code.bars) c.fillRect(start + x * unit, 420, width * unit, 320);
+  }
+  write(v.barcode, 820, 60, "#000", 400, "Consolas, monospace");
+  if (v.valid_until) write(`Valid until ${v.valid_until}`, 885, 36);
+  const now = new Date().toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  write(`Balance on ${now}`, 950, 34, "#6b688a");
+
+  // toDataURL, not toBlob: toBlob can wait seconds, and Share only works right after the click.
+  const blob = await (await fetch(canvas.toDataURL("image/png"))).blob();
+  const store = v.name.replace(/[\\/:*?"<>|\s]+/g, "-");
+  return new File([blob], `voucher-${store}-${String(v.barcode).replace(/\D/g, "").slice(-4)}.png`, { type: "image/png" });
+}
+
+// Draws the selected vouchers, then hands the pictures to "deliver".
+async function exportSelected(deliver) {
+  exportMessage("");
+  try {
+    const results = await Promise.allSettled(pickedVouchers().map(voucherPicture));
+    const files = results.filter(r => r.status === "fulfilled").map(r => r.value);
+    const failed = results.length - files.length;
+    if (failed) exportMessage(`Could not make a picture of ${failed} voucher(s). Take a screenshot of them instead.`, "err");
+    if (files.length) await deliver(files);
+  } catch (e) {
+    if (e.name !== "AbortError") exportMessage(e.message, "err");  // AbortError: the share window was closed
+  }
+}
+
+function savePictures(files) {
+  for (const file of files) {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file);
+    link.download = file.name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  }
+}
+
+const base64 = file => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result.split(",")[1]);
+  reader.onerror = () => reject(reader.error);
+  reader.readAsDataURL(file);
+});
+
+// Shows WhatsApp's "link a device" code here while the send waits for it. Returns how to stop.
+function watchQr() {
+  let done = false, dismissed = false;
+  const dialog = $("waDialog");
+  dialog.onclose = () => { dismissed = !done; };
+  (async () => {
+    while (!done) {
+      const { qr } = await api("/api/whatsapp/qr").catch(() => ({ qr: "" }));
+      if (done) break;
+      if (qr) {
+        $("waQr").src = qr;
+        if (!dialog.open && !dismissed) dialog.showModal();
+      } else if (dialog.open) {
+        dialog.close();
+      }
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+  })();
+  return () => { done = true; if (dialog.open) dialog.close(); };
+}
+
+async function sendToWhatsApp(files) {
+  if (files.length > 30) throw new Error("WhatsApp takes up to 30 pictures at a time. Select fewer.");
+  state.sending = true;
+  updateExport();
+  exportMessage("Sending through WhatsApp Web. This can take a minute. "
+    + "The first time, a QR code appears here for you to scan.");
+  const stopWatching = watchQr();
+  try {
+    await api("/api/whatsapp", { method: "POST", body: { images: await Promise.all(files.map(base64)) } });
+    exportMessage(`Passed ${files.length} picture(s) to WhatsApp. Check your own chat before you rely on them.`, "ok");
+  } finally {
+    stopWatching();
+    state.sending = false;
+    updateExport();
+  }
+}
+
+async function saveUsage(btn) {
+  const row = btn.closest("tr");
+  try {
+    await api(`/api/vouchers/${encodeURIComponent(row.dataset.id)}/usage`, { method: "POST",
+      body: { used: Number(row.querySelector(".used").value || 0), note: row.querySelector(".note").value } });
+    show("Saved", "ok"); await loadVouchers();
+  } catch (e) { show(e.message, "err"); }
+}
+
+async function buy() {
+  $("prepareBtn").disabled = true;
+  buyMessage("Preparing your order. Watch the 10bis window…");
+  try {
+    const body = { store: Number($("store").value), amount: Number($("amount").value) };
+    buyMessage((await api("/api/purchase", { method: "POST", body })).message, "ok");
+  } catch (e) { buyMessage(e.message, "err"); }
+  finally { $("prepareBtn").disabled = false; }
+}
+
+async function focusLogin() {
+  try { show((await api("/api/login", { method: "POST" })).message); } catch (e) { show(e.message, "err"); }
+}
+
+// Clears the old period's vouchers, so they are never mistaken for the new one.
+function startLoading() {
+  state.vouchers = null;
+  state.live = false;
+  updateExport();
+  exportMessage("");
+  $("cards").innerHTML = $("vouchers").innerHTML = "";
+  $("availableTotal").textContent = $("voucherRemaining").textContent = "—";
+  $("availableMeta").textContent = $("voucherTotals").textContent = "";
+  $("tCount").textContent = $("bCount").textContent = "";
+  $("periodLabel").textContent = $("months").selectedOptions[0].text;
+  $("loading").textContent = "Loading vouchers…";
+  $("loading").hidden = false;
+  $("refreshBtn").disabled = true;
+}
+
+async function refreshAll() {
+  const run = ++state.run;
+  startLoading();
+  show("");
+  try {
+    const results = await Promise.allSettled([
+      loadBalance().then(loadStores),
+      loadVouchers(run, true).then(() => {
+        if (run !== state.run) return;
+        $("loading").textContent = "Showing the last known balances. Updating…";
+        return loadVouchers(run);
+      }),
+    ]);
+    const failed = results.find(r => r.status === "rejected");
+    if (failed) throw failed.reason;
+  } catch (e) {
+    if (run === state.run) {
+      show(e.notLoggedIn
+        ? "You are not logged in to 10bis. Press Log in, sign in (with the OTP code) in the window that opens, then press Refresh."
+        : e.message, "err");
+    }
+  } finally {
+    if (run === state.run) {
+      $("loading").hidden = true;
+      $("refreshBtn").disabled = false;
+    }
+  }
+}
+
+document.querySelectorAll(".tabBtn").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
+document.querySelector("#tab-barcodes .chips").addEventListener("click", event => {
+  if (!event.target.dataset.filter) return;
+  state.filter = event.target.dataset.filter;
+  document.querySelectorAll("#tab-barcodes .chip").forEach(c => c.setAttribute("aria-pressed", c === event.target));
+  renderBarcodes();
+});
+$("cards").addEventListener("click", event => {
+  const button = event.target.closest(".show");
+  if (!button) return;
+  const code = button.parentElement.querySelector(".code");
+  code.hidden = !code.hidden;
+  state.open[code.hidden ? "delete" : "add"](button.dataset.number);
+  button.parentElement.classList.toggle("open", !code.hidden);
+  button.setAttribute("aria-expanded", !code.hidden);
+  button.textContent = code.hidden ? "Show barcode" : "Hide barcode";
+});
+$("cards").addEventListener("change", event => {
+  if (!event.target.dataset.number) return;
+  state.selected[event.target.checked ? "add" : "delete"](event.target.dataset.number);
+  updateExport();
+});
+$("selectAll").addEventListener("click", () => {
+  $("cards").querySelectorAll(".pick input").forEach(box => state.selected.add(box.dataset.number));
+  renderBarcodes();
+});
+$("clearSelection").addEventListener("click", () => { state.selected.clear(); renderBarcodes(); });
+$("saveBtn").addEventListener("click", () => exportSelected(savePictures));
+$("shareBtn").addEventListener("click", () => exportSelected(files => {
+  if (!navigator.canShare({ files })) throw new Error("This browser cannot share these pictures. Use Save pictures.");
+  return navigator.share({ files });
+}));
+$("shareBtn").hidden = !navigator.canShare?.({ files: [new File([""], "a.png", { type: "image/png" })] });
+$("whatsappBtn").addEventListener("click", () => exportSelected(sendToWhatsApp));
+
+for (const [tab, render] of [["t", renderTable], ["b", renderBarcodes]]) {
+  $(tab + "Sort").innerHTML = Object.entries(SORTS).map(([key, [label]]) => `<option value="${key}">${label}</option>`).join("");
+  for (const name of ["Store", "Status", "Search", "Sort"]) $(tab + name)?.addEventListener("input", render);
+}
+// The .exe stops a little after its page is closed; this open reply tells it that a tab is still there.
+async function stayConnected() {
+  try {
+    const res = await fetch("/api/alive", { headers: { "X-Local-Token": TOKEN } });
+    if (res.status !== 200) return;
+    const reader = res.body.getReader();
+    while (!(await reader.read()).done);
+  } catch { /* try again below */ }
+  await new Promise(resolve => setTimeout(resolve, 1000));
+  return stayConnected();
+}
+
+// One tab at a time holds the connection (browsers allow only a few); the next takes over when it closes.
+navigator.locks.request("stay-connected", stayConnected);  // first, so a refresh reconnects at once
+showTab(location.hash.slice(1));
+refreshAll();
+</script>
+</body>
+</html>

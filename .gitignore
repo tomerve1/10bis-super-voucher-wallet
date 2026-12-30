@@ -1,0 +1,20 @@
+# Only the files listed here can be committed. Everything else stays on this PC: your login and card
+# numbers (data/), generated reports, screenshots, logs and anything new. Add new project files here.
+*
+!/.gitignore
+!/README.md
+!/requirements.txt
+!/app.py
+!/config.py
+!/build_exe.ps1
+!/tenbis/
+!/tenbis/__init__.py
+!/tenbis/errors.py
+!/tenbis/parsers.py
+!/tenbis/whatsapp.py
+!/tenbis/purchase.py
+!/tenbis/session.py
+!/static/
+!/static/index.html
+!/static/icon.svg
+!/static/icon.ico
