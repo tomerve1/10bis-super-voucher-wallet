@@ -11,7 +11,7 @@ and buy new ones. It runs on your own Windows PC.
 
 Download [VoucherWallet.exe](https://github.com/tomerve1/10bis-super-voucher-wallet/releases/download/v1.0/VoucherWallet.exe)
 
-(MD5 f49157457e90af8588572cafa6665491)
+(MD5 7a41021d30cf78119ff2c5b85ad09eb1)
 
 For Windows 10 or 11. Nothing else to install.
 
@@ -60,7 +60,9 @@ Open PowerShell in the project folder (step 3 above) and run:
 python main.py
 ```
 
-After about 10-20 seconds, **Voucher Wallet** opens in your usual browser (http://127.0.0.1:8765).
+After about 10-20 seconds, **Voucher Wallet** opens in your usual browser. The link it opens carries a new key each
+time the app starts. If you need the page again, copy the full `Dashboard:` link from PowerShell (it ends with
+`#key=…`). Do not share that link.
 Keep PowerShell open while you use it. To stop the app, press `Ctrl+C` there.
 
 ## Logging in
@@ -144,6 +146,8 @@ Anyone who has a picture can spend the voucher.
 - Your login, voucher card numbers, notes and WhatsApp link are saved on your PC: in `%LOCALAPPDATA%\VoucherWallet`
   for the downloaded program, or in the `data` folder inside the project for the Python version.
   **Never send that folder to anyone:** whoever has it can use your accounts and vouchers.
+- While the app runs, only the page it opened can read your vouchers: other users and programs that just visit
+  its address get nothing.
 - To log out and erase everything, close the app and delete that folder.
 
 ## Problems
@@ -153,6 +157,7 @@ Anyone who has a picture can spend the voucher.
 | `python` is not recognized | Install Python again and tick **Add python.exe to PATH**. Then open a new PowerShell. |
 | The app does not start | Python version: close any other PowerShell window that is already running it. |
 | "Not connected" | Press **Log in**, log in in the 10bis window, then press **Refresh**. |
+| "This page cannot read your vouchers" | Downloaded program: double-click `VoucherWallet.exe` again. Python version: use the full `Dashboard:` link from PowerShell. |
 | Nothing loads, though you are logged in | Python version: in `settings.py`, change `HIDE_BROWSER = True` to `False`, save and restart. |
 | No vouchers shown | Choose a longer period, and set the filters back to **All**. |
 | "Your balance is below the smallest voucher" | Buying becomes possible when your balance renews. |

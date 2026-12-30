@@ -205,7 +205,13 @@
 </dialog>
 
 <script>
-const TOKEN = "__LOCAL_TOKEN__";
+// The app opens this page as …/#key=…, so only someone who can start the app has the key.
+if (location.hash.startsWith("#key=")) {
+  localStorage.setItem("voucherWalletKey", location.hash.slice(5));
+  history.replaceState(null, "", "/");
+}
+addEventListener("hashchange", () => { if (location.hash.startsWith("#key=")) location.reload(); });
+const accessKey = () => localStorage.getItem("voucherWalletKey") || "";
 const FRESH_DAYS = 14;
 const STATUS_LABEL = { unused: "Available", used: "Used", unknown: "Unknown status", pending: "Reading balance…" };
 let state = { balance: null, stores: null, vouchers: null, filter: "all", run: 0, open: new Set(),
@@ -227,7 +233,7 @@ function showTab(name) {
 }
 
 async function api(path, opts = {}) {
-  const init = { ...opts, headers: { "Content-Type": "application/json", "X-Local-Token": TOKEN } };
+  const init = { ...opts, headers: { "Content-Type": "application/json", "X-Local-Token": accessKey() } };
   if (opts.body) init.body = JSON.stringify(opts.body);
   const r = await fetch(path, init);
   const data = await r.json().catch(() => ({}));
@@ -736,8 +742,8 @@ for (const [tab, render] of [["t", renderTable], ["b", renderBarcodes]]) {
 // The .exe stops a little after its page is closed; this open reply tells it that a tab is still there.
 async function stayConnected() {
   try {
-    const res = await fetch("/api/alive", { headers: { "X-Local-Token": TOKEN } });
-    if (res.status !== 200) return;
+    const res = await fetch("/api/alive", { headers: { "X-Local-Token": accessKey() } });
+    if (res.status === 204) return;  // python main.py: nothing to hold open
     const reader = res.body.getReader();
     while (!(await reader.read()).done);
   } catch { /* try again below */ }

@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 
 import uvicorn
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel, Field
@@ -33,8 +33,11 @@ status_cache = StatusCache()
 whatsapp_lock = asyncio.Lock()
 whatsapp_qr = ""
 open_pages = 0  # dashboard tabs holding /api/alive open (one at a time, see dashboard.html)
-# Per-run token: blocks other websites in your browser from POSTing to this local server (CSRF).
+# Per-run key. Only the link the app opens carries it, so other users and programs on this PC, and other
+# websites in your browser, cannot read your vouchers or act through this server.
 LOCAL_TOKEN = secrets.token_urlsafe(32)
+# The key is after "#", which the browser keeps to itself; the page then sends it with every request.
+DASHBOARD_URL = f"http://{settings.HOST}:{settings.PORT}/#key={LOCAL_TOKEN}"
 # Read once at start, so the page can never be newer than the server that answers it.
 DASHBOARD_HTML = (settings.BASE_DIR / "static" / "dashboard.html").read_text(encoding="utf-8")
 
@@ -62,27 +65,34 @@ async def lifespan(_: FastAPI):
         await session.show_window(hide_after_login=True)
     except TenbisApiError as exc:
         log.warning("Could not reach 10bis yet: %s", exc)
-    url = f"http://{settings.HOST}:{settings.PORT}"
-    log.info("Dashboard: %s", url)
+    # Written only once this copy owns the browser profile, so a second copy cannot replace the link.
+    settings.LINK_FILE.write_text(DASHBOARD_URL, encoding="utf-8")
+    log.info("Dashboard: %s", DASHBOARD_URL)
     if settings.OPEN_DASHBOARD:
         # The server starts listening right after this startup step, so open a moment later.
-        asyncio.get_running_loop().call_later(1, webbrowser.open, url)
+        asyncio.get_running_loop().call_later(1, webbrowser.open, DASHBOARD_URL)
     server = getattr(app.state, "server", None)  # set by the .exe only
     watcher = asyncio.create_task(_stop_when_closed(server)) if server else None
     yield
     if watcher:
         watcher.cancel()
+    settings.LINK_FILE.unlink(missing_ok=True)
     await session.stop()
 
 
-app = FastAPI(title="10bis voucher helper", lifespan=lifespan)
+app = FastAPI(title="10bis voucher helper", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 # Blocks DNS-rebinding attacks against the local server.
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 
 
 def require_token(x_local_token: str = Header(default="")) -> None:
-    if not secrets.compare_digest(x_local_token, LOCAL_TOKEN):
-        raise HTTPException(status_code=403, detail="Missing/invalid local token")
+    if not secrets.compare_digest(x_local_token.encode(), LOCAL_TOKEN.encode()):
+        raise HTTPException(status_code=403, detail="This page cannot read your vouchers. Open Voucher Wallet again: "
+                            "double-click VoucherWallet.exe, or use the full link shown in PowerShell.")
+
+
+# Everything under /api needs the key, reading included.
+api = APIRouter(prefix="/api", dependencies=[Depends(require_token)])
 
 
 @app.exception_handler(NotLoggedInError)
@@ -109,10 +119,10 @@ async def _api(_: Request, exc: TenbisApiError):
 
 @app.get("/", response_class=HTMLResponse)
 async def index() -> str:
-    return DASHBOARD_HTML.replace("__LOCAL_TOKEN__", LOCAL_TOKEN)
+    return DASHBOARD_HTML
 
 
-@app.get("/api/alive", dependencies=[Depends(require_token)])
+@api.get("/alive")
 async def alive(request: Request):
     """The dashboard keeps this reply open, so the .exe knows when its page is closed."""
     server = getattr(app.state, "server", None)
@@ -144,14 +154,14 @@ async def _store_vouchers(res_id: int) -> dict[int, int]:
     return {int(dish["price"]): dish["id"] for category in menu.get("categories", []) for dish in category["dishes"]}
 
 
-@app.get("/api/stores")
+@api.get("/stores")
 async def stores():
     menus = await asyncio.gather(*(_store_vouchers(res_id) for res_id in settings.BUY_STORES))
     return {"stores": [{"id": res_id, "name": settings.STORE_NAMES.get(res_id, str(res_id)), "amounts": sorted(menu)}
                        for res_id, menu in zip(settings.BUY_STORES, menus) if menu]}
 
 
-@app.post("/api/login", dependencies=[Depends(require_token)])
+@api.post("/login")
 async def login():
     await session.open_login()
     return {"message": "Log in to 10bis in the window that opened (with the OTP code), then press Refresh. "
@@ -167,7 +177,7 @@ async def _balance() -> dict:
     return parse_balance(await _transactions(0))
 
 
-@app.get("/api/balance")
+@api.get("/balance")
 async def balance():
     result = await _balance()
     session.login_succeeded()
@@ -176,7 +186,7 @@ async def balance():
     return result
 
 
-@app.get("/api/vouchers")
+@api.get("/vouchers")
 async def vouchers(months: int = 3, saved: bool = False):
     """saved=true answers quickly with the last known balances; otherwise they are read from 10bis."""
     months = max(1, min(months, 24))
@@ -252,7 +262,7 @@ class UsageIn(BaseModel):
     note: str = Field(default="", max_length=200)
 
 
-@app.post("/api/vouchers/{order_id}/usage", dependencies=[Depends(require_token)])
+@api.post("/vouchers/{order_id}/usage")
 async def set_usage(order_id: str, body: UsageIn):
     return ledger.set_usage(order_id, body.used, body.note)
 
@@ -261,7 +271,7 @@ class PhoneIn(BaseModel):
     images: list[Annotated[str, Field(max_length=1_000_000)]] = Field(min_length=1, max_length=30)  # base64 PNGs
 
 
-@app.post("/api/whatsapp", dependencies=[Depends(require_token)])
+@api.post("/whatsapp")
 async def send_to_whatsapp(body: PhoneIn):
     try:
         valid = all(base64.b64decode(image, validate=True).startswith(b"\x89PNG") for image in body.images)
@@ -281,7 +291,7 @@ def _show_qr(png: bytes) -> None:
     whatsapp_qr = f"data:image/png;base64,{base64.b64encode(png).decode()}" if png else ""
 
 
-@app.get("/api/whatsapp/qr", dependencies=[Depends(require_token)])
+@api.get("/whatsapp/qr")
 async def get_whatsapp_qr():
     """WhatsApp's "link a device" code, while a send is waiting for you to scan it."""
     return {"qr": whatsapp_qr}
@@ -292,7 +302,7 @@ class PurchaseIn(BaseModel):
     amount: int
 
 
-@app.post("/api/purchase", dependencies=[Depends(require_token)])
+@api.post("/purchase")
 async def purchase(body: PurchaseIn):
     if body.store not in settings.BUY_STORES:
         raise PurchaseError("Unknown store")
@@ -306,11 +316,21 @@ async def purchase(body: PurchaseIn):
     return {"message": await prepare_purchase(window, body.store, dish_id)}
 
 
+app.include_router(api)
+
+
+def _running_link() -> str:
+    try:
+        return settings.LINK_FILE.read_text(encoding="utf-8")
+    except OSError:
+        return f"http://{settings.HOST}:{settings.PORT}"
+
+
 def _run_exe() -> None:
     """Double-clicked: don't start twice, and keep the window open if something goes wrong."""
     with socket.socket() as probe:
         if probe.connect_ex((settings.HOST, settings.PORT)) == 0:
-            webbrowser.open(f"http://{settings.HOST}:{settings.PORT}")
+            webbrowser.open(_running_link())
             return
     print("Voucher Wallet is starting. It stops by itself after you close its web page.")
     app.state.server = uvicorn.Server(uvicorn.Config(app, host=settings.HOST, port=settings.PORT))

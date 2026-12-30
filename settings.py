@@ -13,6 +13,7 @@ PROFILE_DIR = DATA_DIR / "browser-profile"       # persistent browser profile (c
 LEDGER_FILE = DATA_DIR / "voucher_ledger.json"   # your manual "how much did I use" notes
 STATUS_CACHE_FILE = DATA_DIR / "used_cards.json"  # last known status of every voucher
 WHATSAPP_PROFILE_DIR = DATA_DIR / "whatsapp-profile"  # your WhatsApp Web link, if you use "Send to WhatsApp"
+LINK_FILE = DATA_DIR / "dashboard-link.txt"  # the running app's dashboard link, with its key
 
 HOST = "127.0.0.1"   # never bind to 0.0.0.0 - the dashboard can read your voucher codes
 PORT = int(os.environ.get("VOUCHER_WALLET_PORT", 8765))
