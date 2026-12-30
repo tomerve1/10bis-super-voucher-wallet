@@ -6,8 +6,8 @@ from urllib.parse import urljoin, urlparse
 
 from playwright.async_api import BrowserContext, Page, async_playwright
 
-import config
-from .errors import NotLoggedInError, TenbisApiError
+import settings
+from .exceptions import NotLoggedInError, TenbisApiError
 
 log = logging.getLogger("tenbis")
 
@@ -50,26 +50,26 @@ class TenbisSession:
     @property
     def window_open(self) -> bool:
         """Whether a 10bis window is on screen for you to log in or buy."""
-        return config.HIDE_BROWSER and self.visible and self._ctx is not None
+        return settings.HIDE_BROWSER and self.visible and self._ctx is not None
 
     async def start(self) -> None:
-        first_run = not config.PROFILE_DIR.exists()  # nobody is logged in yet: open the window right away
-        config.PROFILE_DIR.mkdir(parents=True, exist_ok=True)
+        first_run = not settings.PROFILE_DIR.exists()  # nobody is logged in yet: open the window right away
+        settings.PROFILE_DIR.mkdir(parents=True, exist_ok=True)
         self._pw = await async_playwright().start()
         await self._launch(visible=first_run)
 
     async def _launch(self, visible: bool = False) -> None:
         """Starts the one 10bis browser. It has a window only while you need to use it yourself."""
-        self.visible = visible or not config.HIDE_BROWSER
+        self.visible = visible or not settings.HIDE_BROWSER
         # A visible window is where you type your login/OTP, directly into 10bis and never into this app.
         self._ctx = await self._pw.chromium.launch_persistent_context(
-            str(config.PROFILE_DIR), headless=not self.visible, channel=config.BROWSER_CHANNEL, locale="he-IL",
+            str(settings.PROFILE_DIR), headless=not self.visible, channel=settings.BROWSER_CHANNEL, locale="he-IL",
             **({"viewport": None} if self.visible else {})
         )
         self._ctx.on("request", self._on_request)
         self._ctx.on("close", self._on_close)
         self._page = self._ctx.pages[0] if self._ctx.pages else await self._ctx.new_page()
-        await self._page.goto(config.SITE_URL, wait_until="domcontentloaded")
+        await self._page.goto(settings.SITE_URL, wait_until="domcontentloaded")
 
     def _on_close(self, context: BrowserContext) -> None:
         # You closed the window; the next request starts the browser again, hidden.
@@ -78,7 +78,7 @@ class TenbisSession:
 
     async def set_visible(self, visible: bool) -> Page:
         """Restarts the browser with or without a window. Your login stays in the saved profile."""
-        visible = visible or not config.HIDE_BROWSER
+        visible = visible or not settings.HIDE_BROWSER
         async with self._page_lock:
             if self._ctx and self.visible == visible:
                 return await self._api_page()
@@ -133,8 +133,8 @@ class TenbisSession:
         if not self._page or self._page.is_closed():
             self._page = await self.context.new_page()
         # fetch() must run from the 10bis origin so the session cookies are sent.
-        if urlparse(self._page.url).netloc != urlparse(config.SITE_URL).netloc:
-            await self._page.goto(config.SITE_URL, wait_until="domcontentloaded")
+        if urlparse(self._page.url).netloc != urlparse(settings.SITE_URL).netloc:
+            await self._page.goto(settings.SITE_URL, wait_until="domcontentloaded")
         return self._page
 
     def _on_request(self, request) -> None:
@@ -167,7 +167,7 @@ class TenbisSession:
                                    {"url": "about:blank", "background": True, "newWindow": False})
                 tab = await opened.value
                 try:
-                    await tab.goto(config.TOKEN_WARMUP_URL, wait_until="networkidle", timeout=20_000)
+                    await tab.goto(settings.TOKEN_WARMUP_URL, wait_until="networkidle", timeout=20_000)
                 finally:
                     await tab.close()
                     await cdp.detach()
@@ -193,7 +193,7 @@ class TenbisSession:
         headers = {}
         if self._user_token:
             headers["user-token"] = self._user_token
-        res = await self._fetch(urljoin(config.SITE_URL, path), headers, payload)
+        res = await self._fetch(urljoin(settings.SITE_URL, path), headers, payload)
 
         if res["status"] in (401, 403):
             raise NotLoggedInError("10bis rejected the session - log in in the browser window")
@@ -214,13 +214,13 @@ class TenbisSession:
     async def get_bff(self, url: str):
         """GET on api.10bis.co.il, signed the way the site does it: login cookie plus two headers."""
         generation = self._bff_generation
-        res = await self._fetch(url, config.BFF_HEADERS, None)
+        res = await self._fetch(url, settings.BFF_HEADERS, None)
         if _unauthorized(res):  # that login cookie only lives a few minutes
             async with self._bff_lock:
                 if generation == self._bff_generation:
-                    await self._fetch(config.ENDPOINTS["refresh_login"], config.BFF_HEADERS, {})
+                    await self._fetch(settings.ENDPOINTS["refresh_login"], settings.BFF_HEADERS, {})
                     self._bff_generation += 1
-            res = await self._fetch(url, config.BFF_HEADERS, None)
+            res = await self._fetch(url, settings.BFF_HEADERS, None)
         if _unauthorized(res):
             raise NotLoggedInError("the 10bis login expired")
         if res["status"] != 200:

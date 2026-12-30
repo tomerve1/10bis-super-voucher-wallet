@@ -5,8 +5,8 @@ from contextlib import suppress
 
 from playwright.async_api import BrowserContext, Error, Page, Playwright, async_playwright
 
-import config
-from .errors import WhatsAppError
+import settings
+from .exceptions import WhatsAppError
 
 URL = "https://web.whatsapp.com/"
 LINK_TIMEOUT_MS = 180_000  # time to scan the QR code
@@ -122,14 +122,14 @@ def window_open() -> bool:
 async def send_pictures(pictures: list[str], show_qr: Callable[[bytes], None]) -> None:
     if _open_window:  # its profile is in use, and closing it could lose pictures still being uploaded
         raise WhatsAppError("A WhatsApp window is still open. Close it, then try again")
-    config.WHATSAPP_PROFILE_DIR.mkdir(parents=True, exist_ok=True)
+    settings.WHATSAPP_PROFILE_DIR.mkdir(parents=True, exist_ok=True)
     pw = await async_playwright().start()
     keep_open = False
     try:
         try:
             # WhatsApp Web refuses hidden browsers, so it gets a window; the link is kept in the profile.
             context = await pw.chromium.launch_persistent_context(
-                str(config.WHATSAPP_PROFILE_DIR), headless=False, channel=config.BROWSER_CHANNEL,
+                str(settings.WHATSAPP_PROFILE_DIR), headless=False, channel=settings.BROWSER_CHANNEL,
                 locale="en-US", viewport=None)
         except Error as exc:
             raise WhatsAppError("Could not open the WhatsApp window. Close any earlier one and try again") from exc

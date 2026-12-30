@@ -7,7 +7,7 @@ FROZEN = getattr(sys, "frozen", False)  # running as VoucherWallet.exe
 BASE_DIR = Path(__file__).resolve().parent
 # The .exe unpacks itself into a temporary folder, so it keeps its data in your Windows profile.
 DATA_DIR = Path(os.environ["LOCALAPPDATA"]) / "VoucherWallet" if FROZEN else BASE_DIR / "data"  # never committed
-# The .exe uses the Edge that comes with Windows; "python app.py" uses Playwright's Chromium.
+# The .exe uses the Edge that comes with Windows; "python main.py" uses Playwright's Chromium.
 BROWSER_CHANNEL = "msedge" if FROZEN else "chromium"
 PROFILE_DIR = DATA_DIR / "browser-profile"       # persistent browser profile (cookies live here)
 LEDGER_FILE = DATA_DIR / "voucher_ledger.json"   # your manual "how much did I use" notes

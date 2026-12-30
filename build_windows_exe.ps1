@@ -1,4 +1,4 @@
-# Builds dist\VoucherWallet.exe and prints its MD5. Run from the project folder: .\build_exe.ps1
+# Builds dist\VoucherWallet.exe and prints its MD5. Run from the project folder: .\build_windows_exe.ps1
 # Only the code and the static folder go into the program; the data folder never does.
 $ErrorActionPreference = "Stop"
 $project = $PSScriptRoot
@@ -14,7 +14,7 @@ $ErrorActionPreference = "Continue"
 & $python -m PyInstaller --noconfirm --clean --onefile --name VoucherWallet --log-level WARN `
     --icon (Join-Path $project "static\icon.ico") --add-data "$project\static;static" `
     --distpath (Join-Path $project "dist") --workpath (Join-Path $build "work") --specpath $build `
-    (Join-Path $project "app.py")
+    (Join-Path $project "main.py")
 if ($LASTEXITCODE) { throw "PyInstaller failed" }
 
 $exe = Join-Path $project "dist\VoucherWallet.exe"

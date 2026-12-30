@@ -43,7 +43,7 @@ You need a Windows PC, a 10bis account and Python 3.10 or newer.
 1. Install [Python](https://www.python.org/downloads/). On the first screen, tick **Add python.exe to PATH**.
 2. Get the project: unzip the ZIP file you received, or download the ZIP from the project page (the **Code**
    button) and unzip it (right-click the file → **Extract All**).
-3. Open the project folder (the one that contains `app.py`). Click the address bar at the top of the window,
+3. Open the project folder (the one that contains `main.py`). Click the address bar at the top of the window,
    type `powershell` and press Enter.
 4. Run these two commands, one at a time. The second downloads a browser and can take a few minutes.
 
@@ -57,7 +57,7 @@ python -m playwright install chromium
 Open PowerShell in the project folder (step 3 above) and run:
 
 ```powershell
-python app.py
+python main.py
 ```
 
 After about 10-20 seconds, **Voucher Wallet** opens in your usual browser (http://127.0.0.1:8765).
@@ -153,7 +153,7 @@ Anyone who has a picture can spend the voucher.
 | `python` is not recognized | Install Python again and tick **Add python.exe to PATH**. Then open a new PowerShell. |
 | The app does not start | Python version: close any other PowerShell window that is already running it. |
 | "Not connected" | Press **Log in**, log in in the 10bis window, then press **Refresh**. |
-| Nothing loads, though you are logged in | Python version: in `config.py`, change `HIDE_BROWSER = True` to `False`, save and restart. |
+| Nothing loads, though you are logged in | Python version: in `settings.py`, change `HIDE_BROWSER = True` to `False`, save and restart. |
 | No vouchers shown | Choose a longer period, and set the filters back to **All**. |
 | "Your balance is below the smallest voucher" | Buying becomes possible when your balance renews. |
 | Buying stops | Finish by hand in the 10bis window. If your cart has other items, remove them first. |
@@ -175,11 +175,15 @@ at your own risk.
 
 | Path | What it does |
 |---|---|
-| [app.py](app.py) | Local server and its API |
-| [tenbis/](tenbis) | Browser session, reading 10bis data, buying |
-| [static/index.html](static/index.html) | The dashboard and barcodes page |
-| [config.py](config.py) | Settings: stores, store names, voucher keywords, hidden browser, port |
-| [build_exe.ps1](build_exe.ps1) | Builds `dist\VoucherWallet.exe` and prints its MD5 for the release |
+| [main.py](main.py) | Starts the app: local server and its API |
+| [settings.py](settings.py) | Settings: stores, store names, voucher keywords, hidden browser, port |
+| [voucher_wallet/tenbis_client.py](voucher_wallet/tenbis_client.py) | Browser session that talks to 10bis |
+| [voucher_wallet/voucher_data.py](voucher_wallet/voucher_data.py) | Reads voucher details from 10bis replies and saves them |
+| [voucher_wallet/voucher_purchase.py](voucher_wallet/voucher_purchase.py) | Helps buy a voucher |
+| [voucher_wallet/whatsapp_sender.py](voucher_wallet/whatsapp_sender.py) | Sends voucher pictures to your WhatsApp chat |
+| [voucher_wallet/exceptions.py](voucher_wallet/exceptions.py) | Error types |
+| [static/dashboard.html](static/dashboard.html) | The dashboard and barcodes page |
+| [build_windows_exe.ps1](build_windows_exe.ps1) | Builds `dist\VoucherWallet.exe` and prints its MD5 for the release |
 
 Restart the app after changing a file.
 

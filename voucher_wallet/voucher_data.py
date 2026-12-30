@@ -5,7 +5,7 @@ import threading
 from datetime import datetime
 from typing import Any, Iterable
 
-import config
+import settings
 
 BALANCE_KEYS = ["budgetBalance", "monthlyBudgetBalance", "remainingBudget", "availableBalance", "balance", "Balance"]
 BUDGET_KEYS = ["monthlyBudget", "budget", "totalBudget", "dailyBudget"]
@@ -87,7 +87,7 @@ def _is_voucher(order: dict, name: str) -> bool:
     # "terminal" is a payment at a shop's till: money already spent, even if the shop's name matches.
     if str(order.get("orderType", "")).lower() == "terminal":
         return False
-    if any(kw.lower() in name.lower() for kw in config.VOUCHER_KEYWORDS):
+    if any(kw.lower() in name.lower() for kw in settings.VOUCHER_KEYWORDS):
         return True
     return any(bool(v) for k, v in order.items() if k in BARCODE_FLAG_KEYS)
 
@@ -154,7 +154,7 @@ class StatusCache:
     """Last known status of each voucher, to show the list at once. Fully used vouchers never change,
     so those are not requested from 10bis again."""
 
-    def __init__(self, path=config.STATUS_CACHE_FILE) -> None:
+    def __init__(self, path=settings.STATUS_CACHE_FILE) -> None:
         self._path = path
         try:
             self._data = json.loads(path.read_text(encoding="utf-8"))
@@ -176,7 +176,7 @@ class Ledger:
     """Local record of how much of each voucher you already spent at the supermarket.
     10bis does not reliably expose partial-use balance of supermarket vouchers, so this is tracked by you."""
 
-    def __init__(self, path=config.LEDGER_FILE) -> None:
+    def __init__(self, path=settings.LEDGER_FILE) -> None:
         self._path = path
         self._lock = threading.Lock()
 
