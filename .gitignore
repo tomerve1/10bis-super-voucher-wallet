@@ -3,6 +3,12 @@
 *
 !/.gitignore
 !/README.md
+!/README.full.md
+# README pictures, made with invented data only.
+!/docs/
+!/docs/dashboard.png
+!/docs/barcodes.png
+!/docs/phone-picture.png
 !/requirements.txt
 !/main.py
 !/settings.py
