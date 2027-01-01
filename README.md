@@ -49,9 +49,4 @@ Tick vouchers, then **Save pictures** or **Send to WhatsApp** (experimental). Ea
 - 10bis has no public API: the app can stop working at any time, and automated use may be against the terms of
   10bis and WhatsApp. Use it with your own account, at your own risk.
 
-## More
-
-The [full guide](README.full.md) covers running from source, WhatsApp linking, troubleshooting, updating and
-developer notes.
-
 Licensed under [Apache 2.0](LICENSE).
